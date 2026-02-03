@@ -17,16 +17,40 @@ def generate_questions(subjects):
     
     # 3. Structured Prompt for exact JSON output
     prompt = f"""
-    Generate 5 multiple-choice questions on: {", ".join(subjects)}.
-    Return ONLY a JSON array. No markdown, no conversational text.
-    Format:
+    You are an expert academic examiner. Your task is to generate a comprehensive assessment.
+
+    SUBJECTS TO COVER: {", ".join(subjects)}
+
+    STRICT REQUIREMENTS:
+    1. For EVERY specific topic within the subjects above, generate EXACTLY 5 high-quality Multiple Choice Questions.
+    2. If multiple subjects are provided, distribute the questions evenly.
+    3. Total questions must be at least {len(subjects) * 5}.
+    4. Each question must have exactly 4 options (A, B, C, D).
+    5. Ensure questions vary in difficulty (Basic, Intermediate, Advanced).
+
+    OUTPUT FORMAT:
+    Return ONLY a valid JSON array of objects. Do not include markdown formatting like ```json.
+    The structure must be:
     [
-      {{"id": 1, "question": "text", "options": ["A", "B", "C", "D"], "answer": "A"}}
+    {{
+        "id": 1,
+        "topic": "Topic Name",
+        "question": "The question text?",
+        "options": ["Option A", "Option B", "Option C", "Option D"],
+        "answer": "A",
+        "difficulty": "Intermediate"
+    }}
     ]
+
+    Begin generating the JSON array now:
     """
 
     payload = {
-        "contents": [{"parts": [{"text": prompt}]}]
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "maxOutputTokens": 4000,  # Necessary for 30 questions
+            "temperature": 0.7
+        }
     }
     
     try:

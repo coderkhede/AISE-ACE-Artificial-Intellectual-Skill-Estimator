@@ -9,7 +9,7 @@ load_dotenv()
 
 def generate_questions(subjects):
     # 1. Use your API Key
-    API_KEY = os.getenv("GEMINI_API_KEY") or "AIzaSyB_8a4qV1BB2YZJ6xV-q6de6z1JmDFhLQg"
+    API_KEY = os.getenv("GEMINI_API_KEY") or ""
     
     # 2. Systematic URL: Using v1 (Stable) and gemini-2.0-flash
     # If 2.0 fails in your region, change 'gemini-2.0-flash' to 'gemini-1.5-flash'
@@ -55,7 +55,7 @@ def generate_questions(subjects):
     
     try:
         # 4. Make the request
-        response = requests.post(url, json=payload, timeout=15)
+        response = requests.post(url, json=payload, timeout=120)
         
         if response.status_code != 200:
             st.error(f"API Error {response.status_code}: {response.text}")

@@ -13,11 +13,12 @@ if "questions" not in st.session_state:
         st.error("No subjects selected! Redirecting to Home...")
         time.sleep(2)
         st.switch_page("home.py") # Adjust name to match your file
-
     with st.spinner("AI is generating your custom test..."):
         st.session_state.questions = generate_questions(st.session_state.selected_subjects)
         st.session_state.current_idx = 0
+        st.session_state.score = 0  # <--- INITIALIZE SCORE HERE
         st.session_state.start_time = time.time()
+    
 
 # Ensure we have questions before proceeding
 if not st.session_state.questions:
@@ -60,16 +61,37 @@ user_choice = st.radio(
 # --- NAVIGATION & SAVING ---
 col1, col2 = st.columns(2)
 
+# In assessment.py, update your move_to_next or submit logic:
+
+# --- NAVIGATION & SAVING ---
+# Inside your move_to_next() function
 def move_to_next():
-    # Save current answer to session state
+    q_data = st.session_state.questions[curr_idx]
+    
+    # 1. Get correct text
+    try:
+        correct_idx = int(q_data['answer'])
+        correct_text = q_data['options'][correct_idx]
+    except:
+        correct_text = None
+
+    # 2. Save choice
     st.session_state.user_answers[curr_idx] = user_choice
+    
+    # 3. Update score
+    if user_choice == correct_text:
+        # Check if score exists just in case of a mid-test refresh
+        if 'score' not in st.session_state:
+            st.session_state.score = 0
+        st.session_state.score += 1
+    
+    # ... rest of your navigation logic ...
     
     if st.session_state.current_idx < total_q - 1:
         st.session_state.current_idx += 1
         st.session_state.start_time = time.time()
         st.rerun()
     else:
-        # If it's the last question, go to dashboard
         st.switch_page("pages/dashboard.py")
 
 # Auto-move if time hits 0
@@ -88,9 +110,9 @@ with col1:
 
 with col2:
     if st.button("Finish & Exit"):
+        # Explicitly save the last answer before leaving
         st.session_state.user_answers[curr_idx] = user_choice
         st.switch_page("pages/dashboard.py")
-
 # --- AUTO-REFRESH TIMER ---
 if remaining_time > 0:
     time.sleep(1)

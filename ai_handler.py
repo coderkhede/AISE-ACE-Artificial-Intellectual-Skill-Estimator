@@ -9,11 +9,11 @@ load_dotenv()
 
 def generate_questions(subjects):
     # 1. Use your API Key
-    API_KEY = os.getenv("GEMINI_API_KEY") or ""
+    API_KEY = os.getenv("GEMINI_API_KEY") or "AIzaSyBmMvxSsdYN__nIo9UpJMiMjSmgnAsPKLc"
     
     # 2. Systematic URL: Using v1 (Stable) and gemini-2.0-flash
     # If 2.0 fails in your region, change 'gemini-2.0-flash' to 'gemini-1.5-flash'
-    url = f"https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key={API_KEY}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={API_KEY}"
     
     # 3. Structured Prompt for exact JSON output
     prompt = f"""
@@ -36,8 +36,8 @@ def generate_questions(subjects):
         "id": 1,
         "topic": "Topic Name",
         "question": "The question text?",
-        "options": ["Option A", "Option B", "Option C", "Option D"],
-        "answer": "A",
+        "options": ["Option A", "Option B", "Option C", "Option D"] with thier ids,
+        "answer": correct option id (0, 1, 2, or 3),
         "difficulty": "Intermediate"
     }}
     ]
@@ -48,8 +48,9 @@ def generate_questions(subjects):
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
-            "maxOutputTokens": 4000,  # Necessary for 30 questions
-            "temperature": 0.7
+            "maxOutputTokens": 8192, # Raised to 8192 for 50+ questions
+            "temperature": 0.2,      # Lowered for higher accuracy in answer indices
+            "response_mime_type": "application/json" 
         }
     }
     
@@ -76,3 +77,32 @@ def generate_questions(subjects):
     except Exception as e:
         st.error(f"System Exception: {str(e)}")
         return []
+    
+def analyze_performance(report_data):
+    API_KEY = os.getenv("GEMINI_API_KEY")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={API_KEY}"
+    
+    prompt = f"""
+    Analyze the following student test report and provide a brief, professional summary.
+    Report: {report_data}
+    
+    Return ONLY a JSON object with this structure:
+    {{
+      "strengths": ["list of topics"],
+      "weaknesses": ["list of topics"],
+      "advice": "one sentence of encouragement"
+    }}
+    """
+    
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "response_mime_type": "application/json"
+        }
+    }
+    
+    try:
+        response = requests.post(url, json=payload, timeout=30)
+        return response.json()['candidates'][0]['content']['parts'][0]['text']
+    except:
+        return None

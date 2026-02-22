@@ -80,17 +80,17 @@ def generate_questions(subjects):
     
 def analyze_performance(report_data):
     API_KEY = os.getenv("GEMINI_API_KEY")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={API_KEY}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key={API_KEY}"
     
     prompt = f"""
-    Analyze the following student test report and provide a brief, professional summary.
+    Analyze the following student test report.
     Report: {report_data}
     
-    Return ONLY a JSON object with this structure:
+    Return ONLY a valid JSON object. No markdown.
     {{
-      "strengths": ["list of topics"],
-      "weaknesses": ["list of topics"],
-      "advice": "one sentence of encouragement"
+      "strengths": ["topic1", "topic2"],
+      "weaknesses": ["topic1", "topic2"],
+      "advice": "one short sentence"
     }}
     """
     
@@ -102,7 +102,16 @@ def analyze_performance(report_data):
     }
     
     try:
-        response = requests.post(url, json=payload, timeout=30)
-        return response.json()['candidates'][0]['content']['parts'][0]['text']
-    except:
+        # (connect_timeout, read_timeout)
+        # 5 seconds to connect, 240 seconds to wait for the full JSON
+        response = requests.post(url, json=payload, timeout=(5, 240)) 
+        
+        if response.status_code == 200:
+            return response.json()['candidates'][0]['content']['parts'][0]['text']
+        else:
+            print(f"API Error: {response.status_code}")
+            return None
+    except requests.exceptions.ReadTimeout:
+        return '{"strengths": ["Analysis Timed Out"], "weaknesses": ["Analysis Timed Out"], "advice": "Please refresh the dashboard."}'
+    except Exception as e:
         return None

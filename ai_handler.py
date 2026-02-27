@@ -78,40 +78,59 @@ def generate_questions(subjects):
         st.error(f"System Exception: {str(e)}")
         return []
     
-def analyze_performance(report_data):
-    API_KEY = os.getenv("GEMINI_API_KEY")
+
+
+def analyze_performance(report_json_string):
+    """
+    Sends the full test report to Gemini and returns a structured 
+    analysis of strengths and weaknesses.
+    """
+    API_KEY = os.getenv("GEMINI_API_KEY") or "AIzaSyBmMvxSsdYN__nIo9UpJMiMjSmgnAsPKLc"
+    # Using 2.5 Flash Lite for high speed and reliable JSON output
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key={API_KEY}"
     
     prompt = f"""
-    Analyze the following student test report.
-    Report: {report_data}
+    Analyze this report: {report_json_string}
+    Return ONLY a JSON object with these EXACT keys: "strengths", "weaknesses", "advice".
     
-    Return ONLY a valid JSON object. No markdown.
+    
+    {report_json_string}
+    
+    Tasks:
+    1. Identify specific technical strengths based on correct answers.
+    2. Identify specific technical weaknesses based on incorrect answers or patterns.
+    3. Provide one concise, encouraging piece of advice for improvement.
+
+    IMPORTANT: Return ONLY a valid JSON object with the following keys:
     {{
-      "strengths": ["topic1", "topic2"],
-      "weaknesses": ["topic1", "topic2"],
-      "advice": "one short sentence"
+      "strengths": ["list of specific topics"],
+      "weaknesses": ["list of specific topics"],
+      "advice": "your advice string"
     }}
     """
     
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
-            "response_mime_type": "application/json"
+            "response_mime_type": "application/json",
+            "temperature": 0.2  # Low temperature for more factual, consistent analysis
         }
     }
     
     try:
-        # (connect_timeout, read_timeout)
-        # 5 seconds to connect, 240 seconds to wait for the full JSON
-        response = requests.post(url, json=payload, timeout=(5, 240)) 
+        # Long timeout for detailed analysis
+        response = requests.post(url, json=payload, timeout=(5, 60))
         
         if response.status_code == 200:
-            return response.json()['candidates'][0]['content']['parts'][0]['text']
+            content = response.json()['candidates'][0]['content']['parts'][0]['text']
+            
+            # Clean the output (removes markdown code blocks if present)
+            clean_content = content.replace("```json", "").replace("```", "").strip()
+            return clean_content
         else:
-            print(f"API Error: {response.status_code}")
+            print(f"AI Analysis Error: {response.status_code} - {response.text}")
             return None
-    except requests.exceptions.ReadTimeout:
-        return '{"strengths": ["Analysis Timed Out"], "weaknesses": ["Analysis Timed Out"], "advice": "Please refresh the dashboard."}'
+            
     except Exception as e:
+        print(f"Request failed: {e}")
         return None
